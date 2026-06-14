@@ -108,7 +108,11 @@ export default function (client: ScramjetClient, self: Self) {
 			client.RawTrap(ctx.this, "getResponseHeader", {
 				get() {
 					return (header: string) => {
-						const re = new RegExp(`^${header}: (.*)$`, "m");
+						const escaped = header.replace(
+							/[.*+?^${}()|[\]\\]/g,
+							"\\$&"
+						);
+						const re = new RegExp(`^${escaped}: (.*)$`, "m");
 						const match = re.exec(headers);
 
 						return match ? match[1] : null;
