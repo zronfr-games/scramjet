@@ -100,6 +100,10 @@ class RemoteTransport implements ProxyTransport {
 				} else {
 					onerror(response.error);
 				}
+			})
+			.catch((err) => {
+				console.error("WebSocket connect RPC failed:", err);
+				onerror(err?.message || "WebSocket connect failed");
 			});
 		port.onmessage = (ev) => {
 			const message = ev.data as WebSocketMessage;

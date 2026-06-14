@@ -194,7 +194,11 @@ async function project() {
 				],
 				{ cwd: inital.path }
 			);
-		} catch (err: any) {}
+		} catch (err: any) {
+			console.warn(
+				chalk.yellow(`Git initialization encountered an issue: ${err.message}`)
+			);
+		}
 		gitSpinner.stop(chalk.bold.green("Git repo successfully intitalized!"));
 	}
 	if (installDeps.install === true || cliResults.flags.install === true) {

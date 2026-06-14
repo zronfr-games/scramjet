@@ -112,7 +112,9 @@ class ControllerReference {
 									.then(() => {
 										responded = true;
 									})
-									.catch(() => {}),
+									.catch((err) => {
+										console.warn("All cookie sync ack promises rejected:", err);
+									}),
 							]);
 						} finally {
 							// Clear the timeout so it doesn't fire spuriously after the

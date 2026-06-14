@@ -168,6 +168,11 @@ async function updateScramjet(controllerMeta: any) {
 	const scramjetRes = await fetch(
 		`${REGISTRY_URL}${SCRAMJET_PACKAGE_NAME}/${scramjetVersion}`
 	);
+	if (!scramjetRes.ok) {
+		throw new Error(
+			`Failed to fetch scramjet package metadata: ${scramjetRes.status} ${scramjetRes.statusText}`
+		);
+	}
 	const scramjetMeta = await scramjetRes.json();
 
 	await unpack(scramjetMeta.dist.tarball, "scramjet");
@@ -179,6 +184,11 @@ export async function findLatestVersionOfPackage(
 	majorVersion: string
 ): Promise<NodePackageMeta> {
 	const packageRes = await fetch(`${REGISTRY_URL}${packageName}`);
+	if (!packageRes.ok) {
+		throw new Error(
+			`Failed to fetch package registry for ${packageName}: ${packageRes.status} ${packageRes.statusText}`
+		);
+	}
 	const packageMeta = await packageRes.json();
 	const versions = Object.keys(packageMeta.versions).filter((v) =>
 		v.startsWith(`${majorVersion}.`)
@@ -203,6 +213,11 @@ export async function findLatestVersionOfPackage(
 	const latestRes = await fetch(
 		`${REGISTRY_URL}${packageName}/${latestVersion}`
 	);
+	if (!latestRes.ok) {
+		throw new Error(
+			`Failed to fetch version metadata for ${packageName}@${latestVersion}: ${latestRes.status} ${latestRes.statusText}`
+		);
+	}
 	const latestMeta = await latestRes.json();
 	return latestMeta;
 }

@@ -250,7 +250,9 @@ export class Controller {
 		}
 
 		this.cookieSyncDirty = true;
-		void this.loadSavedCookies();
+		this.loadSavedCookies().catch((err) => {
+			console.error("Failed to load saved cookies on sync message:", err);
+		});
 	};
 
 	private async loadScramjetWasm() {
@@ -259,6 +261,11 @@ export class Controller {
 		}
 
 		const resp = await fetch(this.config.wasmPath);
+		if (!resp.ok) {
+			throw new Error(
+				`Failed to fetch scramjet WASM (${this.config.wasmPath}): ${resp.status} ${resp.statusText}`
+			);
+		}
 		setWasm(await resp.arrayBuffer());
 		this.wasmAlreadyFetched = true;
 	}
@@ -281,6 +288,11 @@ export class Controller {
 				if (path === frame.prefix + this.config.virtualWasmPath) {
 					if (!this.wasmPayload) {
 						const resp = await fetch(this.config.wasmPath);
+						if (!resp.ok) {
+							throw new Error(
+								`Failed to fetch WASM payload (${this.config.wasmPath}): ${resp.status} ${resp.statusText}`
+							);
+						}
 						const buf = await resp.arrayBuffer();
 						const b64 = btoa(
 							new Uint8Array(buf)

@@ -57,7 +57,22 @@ export class RpcHelper<
 		} else if (type === "request") {
 			const method = dt.$method as keyof Local;
 			const args = dt.$args as Local[typeof method][0];
-			(this.methods[method] as any)(args)
+			const handler = this.methods[method];
+			if (!handler) {
+				console.error(`RPC method not found: ${String(method)}`);
+				this.sendRaw(
+					{
+						[this.id]: {
+							$type: "response",
+							$token: dt.$token,
+							$error: `RPC method not found: ${String(method)}`,
+						},
+					},
+					[]
+				);
+				return;
+			}
+			(handler as any)(args)
 				.then((r: any) => {
 					this.sendRaw(
 						{

@@ -231,6 +231,11 @@ if (isSw) {
 			// Fetch controller to get scramjet dependency version
 			const controllerPkgUrl = `${CDN_URL}${SCRAMJET_CONTROLLER_PACKAGE_NAME}@${controllerVersion}/package.json`;
 			const controllerPkgResponse = await fetch(controllerPkgUrl);
+			if (!controllerPkgResponse.ok) {
+				throw new Error(
+					`Failed to fetch controller package.json: ${controllerPkgResponse.status} ${controllerPkgResponse.statusText}`
+				);
+			}
 			const controllerPkg = await controllerPkgResponse.json();
 
 			console.log(controllerPkg);
@@ -336,14 +341,19 @@ if (isSw) {
 			}
 
 			// Send init done message
-			(self as any).clients.matchAll().then((clients: any[]) => {
-				clients.forEach((client: any) => {
-					client.postMessage({
-						type: "init-bootstrap-done",
-						message: { ready: true } as InitDoneMessage,
+			(self as any).clients
+				.matchAll()
+				.then((clients: any[]) => {
+					clients.forEach((client: any) => {
+						client.postMessage({
+							type: "init-bootstrap-done",
+							message: { ready: true } as InitDoneMessage,
+						});
 					});
+				})
+				.catch((error: unknown) => {
+					console.error("Failed to notify clients of init completion:", error);
 				});
-			});
 		} catch (error) {
 			console.error("Bootstrap initialization failed:", error);
 			throw error;
