@@ -1,7 +1,8 @@
-import { IncrementalHtmlRewriter, rewriteHtml } from "@rewriters/html";
+import { IncrementalHtmlRewriter } from "@rewriters/html";
 import { ScramjetClient } from "@client/index";
 import { String, _URL } from "@/shared/snapshot";
 import { createReferrerString } from "@/fetch/util";
+import { rewriteInlineHtml } from "@client/shared/html-rewrite";
 
 export default function (client: ScramjetClient, _self: Self) {
 	const tostring = String;
@@ -103,12 +104,11 @@ export default function (client: ScramjetClient, _self: Self) {
 
 	client.Proxy("Document.prototype.parseHTMLUnsafe", {
 		apply(ctx) {
-			ctx.args[0] = rewriteHtml(ctx.args[0], client.context, client.meta, {
-				loadScripts: false,
-				inline: true,
-				source: client.url.href,
-				apisource: "Document.prototype.parseHTMLUnsafe",
-			});
+			ctx.args[0] = rewriteInlineHtml(
+				ctx.args[0],
+				client,
+				"Document.prototype.parseHTMLUnsafe"
+			);
 		},
 	});
 }

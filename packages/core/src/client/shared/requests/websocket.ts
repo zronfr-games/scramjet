@@ -162,65 +162,22 @@ export default function (client: ScramjetClient, self: GlobalThis) {
 		},
 	});
 
-	client.Trap("WebSocket.prototype.onopen", {
-		get(ctx) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.get();
+	for (const prop of ["onopen", "onmessage", "onclose", "onerror"] as const) {
+		client.Trap(`WebSocket.prototype.${prop}`, {
+			get(ctx) {
+				const ws = socketmap.get(ctx.this);
+				if (!ws) return ctx.get();
 
-			return ws.onopen;
-		},
-		set(ctx, v: (ev: Event) => any) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.set(v);
+				return ws[prop];
+			},
+			set(ctx, v: any) {
+				const ws = socketmap.get(ctx.this);
+				if (!ws) return ctx.set(v);
 
-			ws.onopen = v;
-		},
-	});
-
-	client.Trap("WebSocket.prototype.onmessage", {
-		get(ctx) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.get();
-
-			return ws.onmessage;
-		},
-		set(ctx, v: (ev: MessageEvent) => any) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.set(v);
-
-			ws.onmessage = v;
-		},
-	});
-
-	client.Trap("WebSocket.prototype.onclose", {
-		get(ctx) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.get();
-
-			return ws.onclose;
-		},
-		set(ctx, v: (ev: CloseEvent) => any) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.set(v);
-
-			ws.onclose = v;
-		},
-	});
-
-	client.Trap("WebSocket.prototype.onerror", {
-		get(ctx) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.get();
-
-			return ws.onerror;
-		},
-		set(ctx, v: (ev: Event) => any) {
-			const ws = socketmap.get(ctx.this);
-			if (!ws) return ctx.set(v);
-
-			ws.onerror = v;
-		},
-	});
+				ws[prop] = v;
+			},
+		});
+	}
 
 	client.Trap("WebSocket.prototype.url", {
 		get(ctx) {

@@ -25,6 +25,7 @@ import {
 } from "@/shared/snapshot";
 import { flagEnabled } from "..";
 import { isModuleScriptType, isScriptType } from "@/shared/mime";
+import { SCRAMJET_ATTR_PREFIX, SCRIPT_SOURCE_ATTR } from "@/shared/dom-constants";
 
 export type ForeignContext = "svg" | "math" | "html";
 
@@ -310,14 +311,14 @@ export function unrewriteHtml(html: string, foreignContext?: ForeignContext) {
 	function traverse(node: ChildNode) {
 		if ("attribs" in node) {
 			for (const key in node.attribs) {
-				if (key == "scramjet-attr-script-source-src") {
+				if (key == SCRIPT_SOURCE_ATTR) {
 					if (node.children[0] && "data" in node.children[0])
 						node.children[0].data = atob(node.attribs[key]);
 					continue;
 				}
 
-				if (key.startsWith("scramjet-attr-")) {
-					node.attribs[key.slice("scramjet-attr-".length)] = node.attribs[key];
+				if (key.startsWith(SCRAMJET_ATTR_PREFIX)) {
+					node.attribs[key.slice(SCRAMJET_ATTR_PREFIX.length)] = node.attribs[key];
 					delete node.attribs[key];
 				}
 			}
@@ -363,14 +364,14 @@ function traverseParsedHtml(
 						else {
 							node.attribs[attr] = v;
 						}
-						node.attribs[`scramjet-attr-${attr}`] = value;
+						node.attribs[`${SCRAMJET_ATTR_PREFIX}${attr}`] = value;
 					}
 				}
 			}
 		}
 		for (const [attr, value] of Object_entries(node.attribs)) {
 			if (eventAttributes.includes(attr)) {
-				node.attribs[`scramjet-attr-${attr}`] = value;
+				node.attribs[`${SCRAMJET_ATTR_PREFIX}${attr}`] = value;
 				node.attribs[attr] = rewriteJs(
 					value as string,
 					`(inline ${attr} on element)`,
@@ -414,7 +415,7 @@ function traverseParsedHtml(
 	) {
 		let js = node.children[0].data;
 		const module = isModuleScriptType(node.attribs.type);
-		node.attribs["scramjet-attr-script-source-src"] = bytesToBase64(
+		node.attribs[SCRIPT_SOURCE_ATTR] = bytesToBase64(
 			TextEncoder_encode(js)
 		);
 		const htmlcomment = /<!--[\s\S]*?-->/g;

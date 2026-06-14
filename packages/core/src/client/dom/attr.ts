@@ -7,6 +7,7 @@ import {
 	Reflect_has,
 	Reflect_ownKeys,
 } from "@/shared/snapshot";
+import { SCRAMJET_ATTR_PREFIX } from "@/shared/dom-constants";
 
 export default function (client: ScramjetClient) {
 	client.Trap("Element.prototype.attributes", {
@@ -60,8 +61,8 @@ export default function (client: ScramjetClient) {
 				},
 				has(target, prop) {
 					if (typeof prop === "symbol") return Reflect_has(target, prop);
-					if (prop.startsWith("scramjet-attr-")) return false;
-					if (map[prop]?.name?.startsWith("scramjet-attr-")) return false;
+					if (prop.startsWith(SCRAMJET_ATTR_PREFIX)) return false;
+					if (map[prop]?.name?.startsWith(SCRAMJET_ATTR_PREFIX)) return false;
 
 					return Reflect_has(target, prop);
 				},
