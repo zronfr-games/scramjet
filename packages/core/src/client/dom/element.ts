@@ -19,6 +19,11 @@ import {
 	isScriptType,
 } from "@/shared/mime";
 import { ForeignContext } from "@/shared/rewriters/html";
+import {
+	SCRAMJET_ATTR_PREFIX,
+	SCRIPT_SOURCE_ATTR,
+} from "@/shared/dom-constants";
+import { rewriteInlineHtml } from "@client/shared/html-rewrite";
 
 export function foreignContextForElement(
 	client: ScramjetClient,
@@ -27,6 +32,16 @@ export function foreignContextForElement(
 	if (client.box.instanceof(element, "SVGElement")) return "svg";
 	if (client.box.instanceof(element, "MathMLElement")) return "math";
 	return "html";
+}
+
+export function foreignContextForNode(
+	client: ScramjetClient,
+	node: Node
+): ForeignContext {
+	const element =
+		node.nodeType === 1 ? (node as Element) : node.parentElement;
+	if (!element) return "html";
+	return foreignContextForElement(client, element);
 }
 
 // NOTE: NOT INCLUSIVE OF THE CURRENT ELEMENT
@@ -48,6 +63,45 @@ export function insideForeignContext(
 	return "html";
 }
 
+function findMatchingHtmlRule(
+	attrName: string,
+	tagName: string
+) {
+	return htmlRules.find((rule) => {
+		const r = rule[attrName.toLowerCase()];
+		if (!r) return false;
+		if (r === "*") return true;
+		if (typeof r === "function") return false;
+
+		return r.includes(tagName);
+	});
+}
+
+function setScriptSource(
+	client: ScramjetClient,
+	element: Element,
+	original: string
+) {
+	client.natives.call(
+		"Element.prototype.setAttribute",
+		element,
+		SCRIPT_SOURCE_ATTR,
+		bytesToBase64(TextEncoder_encode(original))
+	);
+}
+
+function getScriptSource(
+	client: ScramjetClient,
+	element: Element
+): string | null {
+	const encoded = client.natives.call(
+		"Element.prototype.getAttribute",
+		element,
+		SCRIPT_SOURCE_ATTR
+	);
+	return encoded ? atob(encoded) : null;
+}
+
 // TODO: this is pretty bad. really this whole file sucks
 function collectAttributeMap(
 	client: ScramjetClient,
@@ -60,7 +114,7 @@ function collectAttributeMap(
 		client.natives.call("Element.prototype.getAttributeNames", element) ?? [];
 
 	for (const attrName of attrNames) {
-		if (String(attrName).startsWith("scramjet-attr")) continue;
+		if (String(attrName).startsWith(SCRAMJET_ATTR_PREFIX)) continue;
 		const value = client.natives.call(
 			"Element.prototype.getAttribute",
 			element,
@@ -203,7 +257,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 		apply(ctx) {
 			const [name] = ctx.args;
 
-			if (name.startsWith("scramjet-attr")) {
+			if (name.startsWith(SCRAMJET_ATTR_PREFIX)) {
 				return ctx.return(null);
 			}
 
@@ -211,10 +265,10 @@ export default function (client: ScramjetClient, self: typeof window) {
 				client.natives.call(
 					"Element.prototype.hasAttribute",
 					ctx.this,
-					`scramjet-attr-${name}`
+					`${SCRAMJET_ATTR_PREFIX}${name}`
 				)
 			) {
-				const attrib = ctx.fn.call(ctx.this, `scramjet-attr-${name}`);
+				const attrib = ctx.fn.call(ctx.this, `${SCRAMJET_ATTR_PREFIX}${name}`);
 				if (attrib === null) return ctx.return("");
 
 				return ctx.return(attrib);
@@ -226,7 +280,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 		apply(ctx) {
 			const attrNames = ctx.call() as string[];
 			const cleaned = attrNames.filter(
-				(attr) => !attr.startsWith("scramjet-attr")
+				(attr) => !attr.startsWith(SCRAMJET_ATTR_PREFIX)
 			);
 
 			ctx.return(cleaned);
@@ -235,14 +289,14 @@ export default function (client: ScramjetClient, self: typeof window) {
 
 	client.Proxy("Element.prototype.getAttributeNode", {
 		apply(ctx) {
-			if (String(ctx.args[0]).startsWith("scramjet-attr"))
+			if (String(ctx.args[0]).startsWith(SCRAMJET_ATTR_PREFIX))
 				return ctx.return(null);
 		},
 	});
 
 	client.Proxy("Element.prototype.hasAttribute", {
 		apply(ctx) {
-			if (String(ctx.args[0]).startsWith("scramjet-attr"))
+			if (String(ctx.args[0]).startsWith(SCRAMJET_ATTR_PREFIX))
 				return ctx.return(false);
 		},
 	});
@@ -252,14 +306,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 			const [name, value] = ctx.args;
 			const tagName = ctx.this.tagName.toLowerCase();
 
-			const ruleList = htmlRules.find((rule) => {
-				const r = rule[name.toLowerCase()];
-				if (!r) return false;
-				if (r === "*") return true;
-				if (typeof r === "function") return false; // this can't happen but ts
-
-				return r.includes(tagName);
-			});
+			const ruleList = findMatchingHtmlRule(name, tagName);
 
 			if (ruleList) {
 				const ret = ruleList.fn(
@@ -279,7 +326,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 					return;
 				}
 				ctx.args[1] = ret;
-				ctx.fn.call(ctx.this, `scramjet-attr-${ctx.args[0]}`, value);
+				ctx.fn.call(ctx.this, `${SCRAMJET_ATTR_PREFIX}${ctx.args[0]}`, value);
 			}
 		},
 	});
@@ -293,14 +340,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 		apply(ctx) {
 			const [_namespace, name, value] = ctx.args;
 
-			const ruleList = htmlRules.find((rule) => {
-				const r = rule[name.toLowerCase()];
-				if (!r) return false;
-				if (r === "*") return true;
-				if (typeof r === "function") return false; // this can't happen but ts
-
-				return r.includes(ctx.this.tagName.toLowerCase());
-			});
+			const ruleList = findMatchingHtmlRule(name, ctx.this.tagName.toLowerCase());
 
 			if (ruleList) {
 				ctx.args[2] = ruleList.fn(
@@ -312,7 +352,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 				client.natives.call(
 					"Element.prototype.setAttribute",
 					ctx.this,
-					`scramjet-attr-${ctx.args[1]}`,
+					`${SCRAMJET_ATTR_PREFIX}${ctx.args[1]}`,
 					value
 				);
 			}
@@ -343,7 +383,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 
 	client.Proxy("Element.prototype.removeAttribute", {
 		apply(ctx) {
-			if (String(ctx.args[0]).startsWith("scramjet-attr"))
+			if (String(ctx.args[0]).startsWith(SCRAMJET_ATTR_PREFIX))
 				return ctx.return(undefined);
 			if (
 				client.natives.call(
@@ -352,14 +392,14 @@ export default function (client: ScramjetClient, self: typeof window) {
 					ctx.args[0]
 				)
 			) {
-				ctx.fn.call(ctx.this, `scramjet-attr-${ctx.args[0]}`);
+				ctx.fn.call(ctx.this, `${SCRAMJET_ATTR_PREFIX}${ctx.args[0]}`);
 			}
 		},
 	});
 
 	client.Proxy("Element.prototype.toggleAttribute", {
 		apply(ctx) {
-			if (String(ctx.args[0]).startsWith("scramjet-attr"))
+			if (String(ctx.args[0]).startsWith(SCRAMJET_ATTR_PREFIX))
 				return ctx.return(false);
 			if (
 				client.natives.call(
@@ -368,7 +408,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 					ctx.args[0]
 				)
 			) {
-				ctx.fn.call(ctx.this, `scramjet-attr-${ctx.args[0]}`);
+				ctx.fn.call(ctx.this, `${SCRAMJET_ATTR_PREFIX}${ctx.args[0]}`);
 			}
 		},
 	});
@@ -392,23 +432,17 @@ export default function (client: ScramjetClient, self: typeof window) {
 					client.meta,
 					isModuleScriptType(scriptType)
 				);
-				client.natives.call(
-					"Element.prototype.setAttribute",
-					ctx.this,
-					"scramjet-attr-script-source-src",
-					bytesToBase64(TextEncoder_encode(newval))
-				);
+				setScriptSource(client, ctx.this, newval);
 			} else if (client.box.instanceof(ctx.this, "HTMLStyleElement")) {
 				newval = rewriteCss(value, client.context, client.meta);
 			} else {
 				try {
-					newval = rewriteHtml(value, client.context, client.meta, {
-						loadScripts: false,
-						inline: true,
-						source: client.url.href,
-						apisource: "set Element.prototype.innerHTML",
-						foreignContext: foreignContextForElement(client, ctx.this),
-					});
+					newval = rewriteInlineHtml(
+						value,
+						client,
+						"set Element.prototype.innerHTML",
+						foreignContextForElement(client, ctx.this)
+					);
 				} catch {
 					newval = value;
 				}
@@ -418,15 +452,8 @@ export default function (client: ScramjetClient, self: typeof window) {
 		},
 		get(ctx) {
 			if (client.box.instanceof(ctx.this, "HTMLScriptElement")) {
-				const scriptSource = client.natives.call(
-					"Element.prototype.getAttribute",
-					ctx.this,
-					"scramjet-attr-script-source-src"
-				);
-
-				if (scriptSource) {
-					return atob(scriptSource);
-				}
+				const original = getScriptSource(client, ctx.this);
+				if (original) return original;
 
 				return ctx.get();
 			}
@@ -463,12 +490,7 @@ export default function (client: ScramjetClient, self: typeof window) {
 				client.meta,
 				isModuleScriptType(scriptType)
 			) as string;
-			client.natives.call(
-				"Element.prototype.setAttribute",
-				element,
-				"scramjet-attr-script-source-src",
-				bytesToBase64(TextEncoder_encode(value))
-			);
+			setScriptSource(client, element, value);
 
 			return newval;
 		} else if (client.box.instanceof(element, "HTMLStyleElement")) {
@@ -479,12 +501,8 @@ export default function (client: ScramjetClient, self: typeof window) {
 	};
 	const getTextForElement = (element: Element, text: string) => {
 		if (client.box.instanceof(element, "HTMLScriptElement")) {
-			const scriptSource = client.natives.call(
-				"Element.prototype.getAttribute",
-				element,
-				"scramjet-attr-script-source-src"
-			);
-			if (scriptSource) return atob(scriptSource);
+			const original = getScriptSource(client, element);
+			if (original) return original;
 			return text;
 		}
 		if (client.box.instanceof(element, "HTMLStyleElement")) {
@@ -516,13 +534,12 @@ export default function (client: ScramjetClient, self: typeof window) {
 	client.Trap("Element.prototype.outerHTML", {
 		set(ctx, value: string) {
 			ctx.set(
-				rewriteHtml(value, client.context, client.meta, {
-					loadScripts: false,
-					inline: true,
-					source: client.url.href,
-					apisource: "set Element.prototype.outerHTML",
-					foreignContext: insideForeignContext(client, ctx.this),
-				})
+				rewriteInlineHtml(
+					value,
+					client,
+					"set Element.prototype.outerHTML",
+					insideForeignContext(client, ctx.this)
+				)
 			);
 		},
 		get(ctx) {
@@ -533,13 +550,12 @@ export default function (client: ScramjetClient, self: typeof window) {
 	client.Proxy("Element.prototype.setHTMLUnsafe", {
 		apply(ctx) {
 			try {
-				ctx.args[0] = rewriteHtml(ctx.args[0], client.context, client.meta, {
-					loadScripts: false,
-					inline: true,
-					source: client.url.href,
-					apisource: "set Element.prototype.setHTMLUnsafe",
-					foreignContext: foreignContextForElement(client, ctx.this),
-				});
+				ctx.args[0] = rewriteInlineHtml(
+					ctx.args[0],
+					client,
+					"set Element.prototype.setHTMLUnsafe",
+					foreignContextForElement(client, ctx.this)
+				);
 			} catch {}
 		},
 	});
@@ -553,13 +569,12 @@ export default function (client: ScramjetClient, self: typeof window) {
 	client.Proxy("Element.prototype.insertAdjacentHTML", {
 		apply(ctx) {
 			const html = String(ctx.args[1]);
-			ctx.args[1] = rewriteHtml(html, client.context, client.meta, {
-				loadScripts: false,
-				inline: true,
-				source: client.url.href,
-				apisource: "set Element.prototype.insertAdjacentHTML",
-				foreignContext: foreignContextForElement(client, ctx.this),
-			});
+			ctx.args[1] = rewriteInlineHtml(
+				html,
+				client,
+				"set Element.prototype.insertAdjacentHTML",
+				foreignContextForElement(client, ctx.this)
+			);
 		},
 	});
 

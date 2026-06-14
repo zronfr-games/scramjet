@@ -7,6 +7,7 @@ import { HtmlContext } from "@/shared/rewriters/html";
 import { _RegExp } from "./snapshot";
 
 export * from "./cookie";
+export * from "./dom-constants";
 export * from "./headers";
 export * from "./htmlRules";
 export * from "./mime";

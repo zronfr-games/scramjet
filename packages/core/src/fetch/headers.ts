@@ -1,5 +1,6 @@
 import {
 	rewriteUrl,
+	rewriteLinkHeader,
 	ScramjetContext,
 	ScramjetHeaders,
 	unrewriteUrl,
@@ -47,16 +48,6 @@ const URL_HEADERS = new _Set([
 	"content-location",
 	"referer",
 ]) as _Set<string>;
-
-function rewriteLinkHeader(
-	link: string,
-	context: ScramjetContext,
-	meta: URLMeta
-) {
-	return link.replace(/<([^>]+)>/gi, (_match, p1) => {
-		return `<${rewriteUrl(p1, context, meta)}>`;
-	});
-}
 
 export async function rewriteResponseHeaders(
 	handler: ScramjetFetchHandler,

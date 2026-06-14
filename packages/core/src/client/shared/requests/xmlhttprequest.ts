@@ -1,5 +1,4 @@
-import { getFlag, ScramjetContext } from "@/shared";
-import { rewriteUrl, unrewriteUrl, URLMeta } from "@rewriters/url";
+import { unrewriteLinkHeader } from "@/shared";
 import { ScramjetClient } from "@client/index";
 
 export default function (client: ScramjetClient, self: Self) {
@@ -153,11 +152,4 @@ export default function (client: ScramjetClient, self: Self) {
 			}
 		},
 	});
-}
-
-export function unrewriteLinkHeader(header: string, context: ScramjetContext) {
-	return header.replace(
-		/<([^>]+)>/gi,
-		(_match, p1) => `<${unrewriteUrl(p1, context)}>`
-	);
 }
